@@ -5,6 +5,7 @@ import {
   getYearCandidates,
   type DecodedVin,
 } from '@/lib/utils/vin';
+import { isPsaVin } from '@/lib/utils/vinPsaEngine';
 
 /**
  * Расшифровка VIN: локальный декодер + бесплатный справочник NHTSA vPIC.
@@ -117,6 +118,23 @@ function merge(local: DecodedVin, remote: NhtsaResult): DecodedVin {
     yearApproximate = true;
   }
 
+  // Концерн PSA: справочник разбирает современные VF3/VF7/VR1/VR3/VR7 по таблице
+  // 1981-1989 годов, где двигатель закодирован одной 6-й позицией. Проверено
+  // перебором: при 6-й позиции 1/2/3/4 он отдаёт XN6 1.97 бензин, XD2 2.3 дизель,
+  // ZN4 и XD2S 2.3 дизель — мотор от Peugeot 505, а не от текущей машины.
+  // Поэтому берём у него только марку, год и страну завода. Объём и топливо
+  // для этих марок мы знаем точнее из самого VIN (см. vinPsaEngine.ts).
+  if (isPsaVin(local.vin)) {
+    return {
+      ...local,
+      make: make ?? local.make,
+      year,
+      yearApproximate,
+      plantCountry: toTitleCase(clean(remote.PlantCountry)),
+      sources: [...local.sources, 'nhtsa'],
+    };
+  }
+
   // Гибрид: основным топливом справочник отдаёт бензин, признак — в ElectrificationLevel.
   const electrification = clean(remote.ElectrificationLevel) ?? '';
   const isHybrid = /HEV/i.test(electrification);
@@ -127,11 +145,14 @@ function merge(local: DecodedVin, remote: NhtsaResult): DecodedVin {
     model: clean(remote.Model),
     year,
     yearApproximate,
-    engineVolume: cleanNumber(remote.DisplacementL),
-    fuelType: clean(remote.FuelTypePrimary),
+    // Данные двигателя: локальные приоритетнее. Они есть только у PSA и взяты
+    // из самого VIN, то есть надёжнее справочника; у остальных марок локальных
+    // данных нет, и значение приходит из справочника как раньше.
+    engineVolume: local.engineVolume ?? cleanNumber(remote.DisplacementL),
+    fuelType: local.fuelType ?? clean(remote.FuelTypePrimary),
     isHybrid,
-    engineCylinders: cleanNumber(remote.EngineCylinders),
-    engineModel: clean(remote.EngineModel),
+    engineCylinders: cleanNumber(remote.EngineCylinders) ?? local.engineCylinders,
+    engineModel: local.engineModel ?? clean(remote.EngineModel),
     bodyClass: clean(remote.BodyClass),
     driveType: clean(remote.DriveType),
     transmission: [transmissionStyle, transmissionSpeeds && `${transmissionSpeeds} ст.`]
@@ -140,7 +161,7 @@ function merge(local: DecodedVin, remote: NhtsaResult): DecodedVin {
     trim: clean(remote.Trim),
     series: clean(remote.Series),
     plantCountry: toTitleCase(clean(remote.PlantCountry)),
-    sources: ['local', 'nhtsa'],
+    sources: [...local.sources, 'nhtsa'],
   };
 }
 

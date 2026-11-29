@@ -1,4 +1,5 @@
 import { WMI_BRANDS, VIN_REGIONS } from './vinWmi';
+import { decodePsaEngine } from './vinPsaEngine';
 
 /** Разрешённый алфавит VIN: латиница без I, O, Q + цифры. */
 const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
@@ -42,7 +43,7 @@ export interface DecodedVin {
   /** Контрольная цифра: true/false для VIN Северной Америки, null — не проверялась. */
   checkDigitValid: boolean | null;
   /** Какие источники дали данные. */
-  sources: ('local' | 'nhtsa')[];
+  sources: ('local' | 'psa' | 'nhtsa')[];
 }
 
 /** Приводит ввод пользователя к каноническому виду: верхний регистр, без пробелов и дефисов. */
@@ -134,17 +135,20 @@ export function decodeRegionFromVin(vin: string): string | null {
  */
 export function decodeVinLocally(vin: string): DecodedVin {
   const year = decodeYearFromVin(vin);
+  // У PSA объём и топливо закодированы в самом VIN (позиции 6-8), а внешний
+  // справочник для этих марок их не отдаёт вообще — см. vinPsaEngine.ts.
+  const psa = decodePsaEngine(vin);
   return {
     vin,
     make: decodeMakeFromVin(vin),
     model: null,
     year,
     yearApproximate: year !== null,
-    engineVolume: null,
-    fuelType: null,
+    engineVolume: psa?.volume ?? null,
+    fuelType: psa?.fuel ?? null,
     isHybrid: false,
     engineCylinders: null,
-    engineModel: null,
+    engineModel: psa?.family ?? null,
     bodyClass: null,
     driveType: null,
     transmission: null,
@@ -153,6 +157,6 @@ export function decodeVinLocally(vin: string): DecodedVin {
     region: decodeRegionFromVin(vin),
     plantCountry: null,
     checkDigitValid: validateCheckDigit(vin),
-    sources: ['local'],
+    sources: psa ? ['local', 'psa'] : ['local'],
   };
 }
