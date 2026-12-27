@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import NumberInput from '@/components/general/NumberInput';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -432,21 +433,10 @@ export default function OrderModal({
 
             <div className="space-y-2">
               <Label htmlFor="discount">Скидка</Label>
-              <Input
+              <NumberInput
                 id="discount"
-                type="number"
                 value={discount}
-                onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
-                onFocus={(e) => {
-                  if (discount === 0) {
-                    e.target.value = '';
-                  }
-                }}
-                onBlur={(e) => {
-                  if (e.target.value === '') {
-                    setDiscount(0);
-                  }
-                }}
+                onValueChange={setDiscount}
                 min="0"
               />
             </div>
@@ -610,26 +600,11 @@ export default function OrderModal({
               {/* Количество */}
               <div className="space-y-2">
                 <Label htmlFor="quantity">Кол-во *</Label>
-                <Input
+                <NumberInput
                   id="quantity"
-                  type="number"
-                  inputMode="numeric"
                   value={quantity}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    // Разрешаем пустое значение во время ввода
-                    if (value === '') {
-                      setQuantity(0);
-                    } else {
-                      setQuantity(parseInt(value) || 0);
-                    }
-                  }}
-                  onFocus={(e) => {
-                    // Очищаем поле если там 0 или 1 (по умолчанию)
-                    if (quantity === 0 || quantity === 1) {
-                      e.target.select();
-                    }
-                  }}
+                  integer
+                  onValueChange={setQuantity}
                   onBlur={() => {
                     // При потере фокуса, если 0 или пусто - ставим 1
                     if (quantity <= 0) {
@@ -650,22 +625,10 @@ export default function OrderModal({
               {/* Цена */}
               <div className="space-y-2">
                 <Label htmlFor="price">Цена *</Label>
-                <Input
+                <NumberInput
                   id="price"
-                  type="number"
-                  inputMode="decimal"
                   value={price}
-                  onChange={(e) => setPrice(parseFloat(e.target.value) || 0)}
-                  onFocus={(e) => {
-                    if (price === 0) {
-                      e.target.value = '';
-                    }
-                  }}
-                  onBlur={(e) => {
-                    if (e.target.value === '') {
-                      setPrice(0);
-                    }
-                  }}
+                  onValueChange={setPrice}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -727,22 +690,22 @@ export default function OrderModal({
                     <div className="grid grid-cols-3 gap-2 items-center">
                       <div className="space-y-1">
                         <label className="text-xs text-muted-foreground">Кол-во</label>
-                        <Input
-                          type="number"
+                        <NumberInput
                           min="1"
                           value={item.quantity}
-                          onChange={(e) => handleUpdateItem(index, 'quantity', parseInt(e.target.value) || 1)}
+                          integer
+                          emptyValue={1}
+                          onValueChange={(value) => handleUpdateItem(index, 'quantity', value)}
                           className="h-8 text-sm"
                         />
                       </div>
                       <div className="space-y-1">
                         <label className="text-xs text-muted-foreground">Цена</label>
-                        <Input
-                          type="number"
+                        <NumberInput
                           min="0"
                           step="0.01"
                           value={item.item_final_price}
-                          onChange={(e) => handleUpdateItem(index, 'item_final_price', parseFloat(e.target.value) || 0)}
+                          onValueChange={(value) => handleUpdateItem(index, 'item_final_price', value)}
                           className="h-8 text-sm"
                         />
                       </div>

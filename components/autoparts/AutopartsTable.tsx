@@ -1217,6 +1217,7 @@ function AutopartsTableContent({
                       type="number"
                       placeholder="Введите год"
                       value={filterYear}
+                      onFocus={(e) => e.target.select()}
                       onChange={(e) => {
                         setFilterYear(e.target.value);
                         setCurrentPage(1);
@@ -2936,6 +2937,7 @@ function AutopartsTableContent({
                     type="number"
                     placeholder="Введите год"
                     value={filterYear}
+                    onFocus={(e) => e.target.select()}
                     onChange={(e) => {
                       setFilterYear(e.target.value);
                       setCurrentPage(1);

@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import NumberInput from '@/components/general/NumberInput';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -447,19 +448,10 @@ export default function OrderEditModal({
 
               <div className="space-y-2">
                 <Label htmlFor="edit-discount">Скидка</Label>
-                <Input
+                <NumberInput
                   id="edit-discount"
-                  type="number"
                   value={discount}
-                  onChange={(e) =>
-                    setDiscount(parseFloat(e.target.value) || 0)
-                  }
-                  onFocus={(e) => {
-                    if (discount === 0) e.target.value = '';
-                  }}
-                  onBlur={(e) => {
-                    if (e.target.value === '') setDiscount(0);
-                  }}
+                  onValueChange={setDiscount}
                   min="0"
                 />
               </div>
@@ -649,17 +641,11 @@ export default function OrderEditModal({
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="edit-quantity">Кол-во *</Label>
-                  <Input
+                  <NumberInput
                     id="edit-quantity"
-                    type="number"
                     value={quantity}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setQuantity(value === '' ? 0 : parseInt(value) || 0);
-                    }}
-                    onFocus={(e) => {
-                      if (quantity === 0 || quantity === 1) e.target.select();
-                    }}
+                    integer
+                    onValueChange={setQuantity}
                     onBlur={() => {
                       if (quantity <= 0) setQuantity(1);
                     }}
@@ -670,19 +656,10 @@ export default function OrderEditModal({
 
                 <div className="space-y-2">
                   <Label htmlFor="edit-price">Цена *</Label>
-                  <Input
+                  <NumberInput
                     id="edit-price"
-                    type="number"
                     value={price}
-                    onChange={(e) =>
-                      setPrice(parseFloat(e.target.value) || 0)
-                    }
-                    onFocus={(e) => {
-                      if (price === 0) e.target.value = '';
-                    }}
-                    onBlur={(e) => {
-                      if (e.target.value === '') setPrice(0);
-                    }}
+                    onValueChange={setPrice}
                     min="0"
                     step="0.01"
                     placeholder="0.00"
@@ -750,22 +727,22 @@ export default function OrderEditModal({
                       <div className="grid grid-cols-3 gap-2 items-center">
                         <div className="space-y-1">
                           <label className="text-xs text-muted-foreground">Кол-во</label>
-                          <Input
-                            type="number"
+                          <NumberInput
                             min="1"
                             value={item.quantity}
-                            onChange={(e) => handleUpdateItem(index, 'quantity', parseInt(e.target.value) || 1)}
+                            integer
+                            emptyValue={1}
+                            onValueChange={(value) => handleUpdateItem(index, 'quantity', value)}
                             className="h-8 text-sm"
                           />
                         </div>
                         <div className="space-y-1">
                           <label className="text-xs text-muted-foreground">Цена</label>
-                          <Input
-                            type="number"
+                          <NumberInput
                             min="0"
                             step="0.01"
                             value={item.item_final_price}
-                            onChange={(e) => handleUpdateItem(index, 'item_final_price', parseFloat(e.target.value) || 0)}
+                            onValueChange={(value) => handleUpdateItem(index, 'item_final_price', value)}
                             className="h-8 text-sm"
                           />
                         </div>

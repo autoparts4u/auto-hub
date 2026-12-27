@@ -403,6 +403,7 @@ export const AutopartModal = forwardRef<AutopartModalRef, AutopartModalProps>(
             type="number"
             min={1}
             value={maxNumberShown}
+            onFocus={(e) => e.target.select()}
             onChange={(e) => setMaxNumberShown(e.target.value)}
           />
         </div>
@@ -440,6 +441,7 @@ export const AutopartModal = forwardRef<AutopartModalRef, AutopartModalProps>(
             max={2100}
             placeholder="Например: 2010"
             value={yearFrom}
+            onFocus={(e) => e.target.select()}
             onChange={(e) => setYearFrom(e.target.value)}
           />
         </div>
@@ -455,6 +457,7 @@ export const AutopartModal = forwardRef<AutopartModalRef, AutopartModalProps>(
             max={2100}
             placeholder="Например: 2020"
             value={yearTo}
+            onFocus={(e) => e.target.select()}
             onChange={(e) => setYearTo(e.target.value)}
           />
         </div>
@@ -795,6 +798,7 @@ export const AutopartModal = forwardRef<AutopartModalRef, AutopartModalProps>(
                     ? ""
                     : stockByWarehouse[wh.id]
                 }
+                onFocus={(e) => e.target.select()}
                 onChange={(e) => {
                   const value = e.target.value;
                   setStockByWarehouse((prev) => ({

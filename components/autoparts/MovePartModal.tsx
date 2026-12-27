@@ -256,6 +256,7 @@ export function MovePartModal({ part, onClose, onStockUpdated, onMoved }: MovePa
                 min={1}
                 value={moveQty}
                 placeholder="0"
+                onFocus={(e) => e.target.select()}
                 onChange={e => setMoveQty(e.target.value)}
               />
             </div>

@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import NumberInput from '@/components/general/NumberInput';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -221,11 +222,12 @@ export default function FreeReturnModal({ open, onClose, onSuccess }: Props) {
                   </div>
                   <div className="space-y-1 w-24">
                     <Label className="text-xs">Кол-во</Label>
-                    <Input
-                      type="number"
+                    <NumberInput
                       min={1}
                       value={item.quantity}
-                      onChange={(e) => updateItem(idx, 'quantity', parseInt(e.target.value) || 1)}
+                      integer
+                      emptyValue={1}
+                      onValueChange={(value) => updateItem(idx, 'quantity', value)}
                       className="text-center"
                     />
                   </div>

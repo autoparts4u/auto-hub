@@ -81,6 +81,7 @@ export function PriceEditModal({ autopartId, onClose, onSaved }: PriceEditModalP
             type="number"
             step="0.01"
             value={price === null ? "" : price}
+            onFocus={(e) => e.target.select()}
             onChange={(e) => handleChange(priceTypeId, e.target.value)}
           />
         </div>

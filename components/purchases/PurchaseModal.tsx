@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import NumberInput from '@/components/general/NumberInput';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -500,24 +501,24 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
 
                   <div className="space-y-1">
                     <Label className="text-xs">Количество</Label>
-                    <Input
-                      type="number"
+                    <NumberInput
                       min={1}
                       className="h-9 text-sm"
                       value={item.quantity}
-                      onChange={(e) => updateItem(index, 'quantity', parseInt(e.target.value) || 1)}
+                      integer
+                      emptyValue={1}
+                      onValueChange={(value) => updateItem(index, 'quantity', value)}
                     />
                   </div>
 
                   <div className="space-y-1">
                     <Label className="text-xs">Закупочная цена</Label>
-                    <Input
-                      type="number"
+                    <NumberInput
                       min={0}
                       step={0.01}
                       className="h-9 text-sm"
                       value={item.purchase_price}
-                      onChange={(e) => updateItem(index, 'purchase_price', parseFloat(e.target.value) || 0)}
+                      onValueChange={(value) => updateItem(index, 'purchase_price', value)}
                     />
                   </div>
                 </div>

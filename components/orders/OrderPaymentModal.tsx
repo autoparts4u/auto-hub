@@ -314,12 +314,8 @@ export default function OrderPaymentModal({
                       min="0"
                       max={remaining}
                       value={paymentAmount}
+                      onFocus={(e) => e.target.select()}
                       onChange={(e) => setPaymentAmount(e.target.value)}
-                      onFocus={(e) => {
-                        if (e.target.value === '0') {
-                          setPaymentAmount('');
-                        }
-                      }}
                       onBlur={(e) => {
                         if (e.target.value === '') {
                           setPaymentAmount('0');

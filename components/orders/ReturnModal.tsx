@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Input } from '@/components/ui/input';
+import NumberInput from '@/components/general/NumberInput';
 import { toast } from 'sonner';
 
 interface ReturnModalProps {
@@ -27,9 +27,8 @@ export default function ReturnModal({ open, onClose, order, onSuccess }: ReturnM
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [submitting, setSubmitting] = useState(false);
 
-  const handleQuantityChange = (itemId: number, value: string) => {
-    const num = parseInt(value) || 0;
-    setQuantities((prev) => ({ ...prev, [itemId]: num }));
+  const handleQuantityChange = (itemId: number, value: number) => {
+    setQuantities((prev) => ({ ...prev, [itemId]: value }));
   };
 
   const selectedItems = (order.orderItems || []).filter(
@@ -110,12 +109,12 @@ export default function ReturnModal({ open, onClose, order, onSuccess }: ReturnM
                     </div>
                   </div>
                   <div className="shrink-0 w-24">
-                    <Input
-                      type="number"
+                    <NumberInput
                       min={0}
                       max={item.quantity}
                       value={quantities[item.id] || 0}
-                      onChange={(e) => handleQuantityChange(item.id, e.target.value)}
+                      integer
+                      onValueChange={(value) => handleQuantityChange(item.id, value)}
                       className="text-center"
                     />
                   </div>
