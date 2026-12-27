@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { handleFormKeyDown } from "@/lib/utils/formKeyboard";
 interface PriceType {
   priceTypeId: number;
   priceTypeName: string;
@@ -73,11 +74,13 @@ export function PriceEditModal({ autopartId, onClose, onSaved }: PriceEditModalP
   }
 
   return (
-    <div className="space-y-4">
-      {prices.map(({ priceTypeId, priceTypeName, price }) => (
+    <div className="space-y-4" onKeyDown={handleFormKeyDown}>
+      {prices.map(({ priceTypeId, priceTypeName, price }, index) => (
         <div className="grid gap-2" key={priceTypeId}>
-          <Label>{priceTypeName}</Label>
+          <Label htmlFor={`price-${priceTypeId}`}>{priceTypeName}</Label>
           <Input
+            id={`price-${priceTypeId}`}
+            autoFocus={index === 0}
             type="number"
             step="0.01"
             value={price === null ? "" : price}
@@ -88,7 +91,7 @@ export function PriceEditModal({ autopartId, onClose, onSaved }: PriceEditModalP
       ))}
 
       <DialogFooter>
-        <Button onClick={handleSave} disabled={saving}>
+        <Button data-form-submit onClick={handleSave} disabled={saving}>
           {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Сохраняем...</> : "Сохранить"}
         </Button>
       </DialogFooter>

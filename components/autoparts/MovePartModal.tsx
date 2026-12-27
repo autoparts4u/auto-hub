@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Warehouses } from "@prisma/client";
 import { toast } from "sonner";
+import { handleFormKeyDown } from "@/lib/utils/formKeyboard";
 import { AutopartWithStock, WarehouseStock } from "@/app/types/autoparts";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
@@ -153,7 +154,7 @@ export function MovePartModal({ part, onClose, onStockUpdated, onMoved }: MovePa
     .map(w => ({ id: w.warehouseId, name: getWarehouseName(w.warehouseId), quantity: w.quantity }));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" onKeyDown={handleFormKeyDown}>
       {/* Табы */}
       <div className="flex gap-1 border rounded-lg p-1 bg-muted/30">
         {([["stock", "Остатки"], ["move", "Перемещение"]] as [Tab, string][]).map(([key, label]) => (
@@ -173,10 +174,12 @@ export function MovePartModal({ part, onClose, onStockUpdated, onMoved }: MovePa
       {tab === "stock" && (
         <>
           <div className="space-y-3">
-            {warehouses.map(w => (
+            {warehouses.map((w, index) => (
               <div key={w.id} className="flex items-center gap-3">
-                <Label className="flex-1 text-sm">{w.name}</Label>
+                <Label htmlFor={`stock-${w.id}`} className="flex-1 text-sm">{w.name}</Label>
                 <Input
+                  id={`stock-${w.id}`}
+                  autoFocus={index === 0}
                   type="text"
                   inputMode="numeric"
                   className="w-24 text-right"
@@ -199,7 +202,7 @@ export function MovePartModal({ part, onClose, onStockUpdated, onMoved }: MovePa
             ))}
           </div>
           <DialogFooter>
-            <Button onClick={handleSaveStock} disabled={isSavingStock}>
+            <Button data-form-submit onClick={handleSaveStock} disabled={isSavingStock}>
               {isSavingStock ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Сохраняем...</> : "Сохранить"}
             </Button>
           </DialogFooter>
@@ -222,6 +225,7 @@ export function MovePartModal({ part, onClose, onStockUpdated, onMoved }: MovePa
               <Label htmlFor="from">Со склада</Label>
               <select
                 id="from"
+                autoFocus
                 value={fromWarehouseId}
                 onChange={e => setFromWarehouseId(e.target.value)}
                 className="w-full border rounded px-3 py-2 text-sm"
@@ -263,7 +267,7 @@ export function MovePartModal({ part, onClose, onStockUpdated, onMoved }: MovePa
           </div>
 
           <DialogFooter>
-            <Button onClick={handleMove} disabled={isMoving}>
+            <Button data-form-submit onClick={handleMove} disabled={isMoving}>
               {isMoving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Перемещаем...</> : "Переместить"}
             </Button>
           </DialogFooter>

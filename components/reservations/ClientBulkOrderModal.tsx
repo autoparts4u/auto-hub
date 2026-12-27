@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { handleFormKeyDown } from '@/lib/utils/formKeyboard';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ShoppingCart, User } from 'lucide-react';
@@ -101,7 +102,7 @@ export function ClientBulkOrderModal({
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col gap-0 p-0">
+      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col gap-0 p-0" onKeyDown={handleFormKeyDown}>
         {/* Header */}
         <div className="px-6 pt-6 pb-4 border-b flex-shrink-0">
           <DialogTitle className="flex items-center gap-2">
@@ -169,6 +170,7 @@ export function ClientBulkOrderModal({
             Отмена
           </Button>
           <Button
+            data-form-submit
             onClick={handleCreateOrder}
             className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
             disabled={saving || !allHaveWarehouses}

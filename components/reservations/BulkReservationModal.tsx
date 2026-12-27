@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
+import { handleFormKeyDown } from '@/lib/utils/formKeyboard';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -138,7 +139,7 @@ export function BulkReservationModal({ cart: initialCart, warehouseAccessId, pri
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col gap-0 p-0">
+      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col gap-0 p-0" onKeyDown={handleFormKeyDown}>
         {/* Header */}
         <div className="px-6 pt-6 pb-4 border-b flex-shrink-0">
           <DialogTitle className="flex items-center gap-2">
@@ -196,6 +197,7 @@ export function BulkReservationModal({ cart: initialCart, warehouseAccessId, pri
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label="Убрать позицию"
                       className="h-7 w-7 text-muted-foreground hover:text-destructive flex-shrink-0"
                       onClick={() => removeItem(item.part.id)}
                     >
@@ -239,6 +241,7 @@ export function BulkReservationModal({ cart: initialCart, warehouseAccessId, pri
               Отмена
             </Button>
             <Button
+              data-form-submit
               onClick={handleSubmit}
               className="flex-1 bg-amber-600 hover:bg-amber-700 text-white"
               disabled={saving || items.length === 0}

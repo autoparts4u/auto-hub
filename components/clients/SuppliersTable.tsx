@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/dialog';
 import { Plus, Pencil, Trash2, Search, Phone, Mail, User, FileText, Package } from 'lucide-react';
 import { toast } from 'sonner';
+import { handleFormKeyDown } from '@/lib/utils/formKeyboard';
 
 export default function SuppliersTable() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -230,7 +231,7 @@ export default function SuppliersTable() {
       </div>
 
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md" onKeyDown={handleFormKeyDown}>
           <DialogHeader>
             <DialogTitle>{editingSupplier ? 'Редактировать поставщика' : 'Новый поставщик'}</DialogTitle>
             <DialogDescription>
@@ -301,7 +302,7 @@ export default function SuppliersTable() {
               <Button variant="outline" onClick={() => setIsModalOpen(false)}>
                 Отмена
               </Button>
-              <Button onClick={handleSave} disabled={saving}>
+              <Button data-form-submit onClick={handleSave} disabled={saving}>
                 {saving ? 'Сохранение...' : editingSupplier ? 'Сохранить' : 'Добавить'}
               </Button>
             </div>

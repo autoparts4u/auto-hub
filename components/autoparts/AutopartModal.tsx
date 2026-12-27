@@ -6,20 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
-import { Check, ChevronsUpDown, X } from "lucide-react";
+import SearchSelect from "@/components/general/SearchSelect";
+import { X } from "lucide-react";
 import { AutopartWithStock, AutopartFormData } from "@/app/types/autoparts";
 import {
   Auto,
@@ -99,20 +87,8 @@ export const AutopartModal = forwardRef<AutopartModalRef, AutopartModalProps>(
   >({});
   const [loading, setLoading] = useState(true);
 
-  const [analogueSearch, setAnalogueSearch] = useState("");
-  const [analogueResults, setAnalogueResults] = useState<AutopartWithStock[]>(
-    []
-  );
   const [analogues, setAnalogues] = useState<AutopartWithStock[]>([]);
-  const [isAnalogueDropdownOpen, setIsAnalogueDropdownOpen] = useState(false);
-  const [isSearching, setIsSearching] = useState(false);
 
-  const [brandOpen, setBrandOpen] = useState(false);
-  const [categoryOpen, setCategoryOpen] = useState(false);
-  const [autoOpen, setAutoOpen] = useState(false);
-  const [engineVolumeOpen, setEngineVolumeOpen] = useState(false);
-  const [textForSearchOpen, setTextForSearchOpen] = useState(false);
-  const [fuelTypeOpen, setFuelTypeOpen] = useState(false);
 
   const [touched, setTouched] = useState({
     article: false,
@@ -203,36 +179,14 @@ export const AutopartModal = forwardRef<AutopartModalRef, AutopartModalProps>(
     articleRef.current?.focus();
   }, [part]);
 
-  // Поиск аналогов по артикулу/описанию
-  useEffect(() => {
-    if (!analogueSearch.trim()) {
-      setAnalogueResults([]);
-      return;
-    }
-
-    const delayDebounce = setTimeout(async () => {
-      setIsSearching(true);
-      const res = await fetch(`/api/autoparts/search?q=${analogueSearch}`);
-      setIsSearching(false);
-      if (res.ok) {
-        const data = await res.json();
-        setAnalogueResults(data);
-      }
-    }, 300);
-
-    return () => clearTimeout(delayDebounce);
-  }, [analogueSearch]);
-
-  const handleAddAnalogue = (analogue: AutopartWithStock) => {
-    setAnalogues((prev) => [...prev, analogue]); // не проверяем дубликаты
-    setAnalogueResults((prev) => prev.filter((p) => p.id !== analogue.id));
-  };
-
-  // Отцепить текст для поиска от текущей позиции (сам текст в справочнике остаётся)
-  const clearTextForSearch = () => {
-    setTextForSearchId("");
-    setTouched((prev) => ({ ...prev, textForSearchId: true }));
-    setTextForSearchOpen(false);
+  // Поиск аналогов по артикулу/описанию (уже добавленные не показываем)
+  const searchAnalogues = async (query: string) => {
+    const res = await fetch(`/api/autoparts/search?q=${encodeURIComponent(query)}`);
+    if (!res.ok) return [];
+    const data: AutopartWithStock[] = await res.json();
+    return data
+      .filter((p) => !analogues.some((a) => a.id === p.id))
+      .map((p) => ({ value: p.id, label: `${p.article} - ${p.description}`, data: p }));
   };
 
   const getFormData = (): AutopartFormData => {
@@ -463,141 +417,68 @@ export const AutopartModal = forwardRef<AutopartModalRef, AutopartModalProps>(
         </div>
       </div>
       <div className="space-y-1">
-        <label className="text-sm font-medium">Бренд</label>
-        <Popover open={brandOpen} onOpenChange={setBrandOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              className={clsx(
-                "w-full justify-between",
-                touched.brandId && !brandId && "border-red-500"
-              )}
-            >
-              {brandId
-                ? brands.find((b) => b.id.toString() === brandId)?.name
-                : "Выберите бренд"}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-[300px] p-0">
-            <Command>
-              <CommandInput placeholder="Поиск бренда..." />
-              <CommandList>
-                <CommandEmpty>Бренд не найден</CommandEmpty>
-                <CommandGroup>
-                  {brands.map((b) => (
-                    <CommandItem
-                      key={b.id}
-                      onSelect={() => {
-                        setBrandId(b.id.toString());
-                        setTouched((prev) => ({ ...prev, brandId: true }));
-                        setBrandOpen(false);
-                      }}
-                    >
-                      {b.name}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
+        <label htmlFor="autopart-brand" className="text-sm font-medium">Бренд</label>
+        <SearchSelect
+          id="autopart-brand"
+          value={brandId}
+          options={brands.map((b) => ({ value: b.id.toString(), label: b.name }))}
+          onChange={(value) => {
+            setBrandId(value);
+            setTouched((prev) => ({ ...prev, brandId: true }));
+          }}
+          placeholder="Выберите бренд"
+          searchPlaceholder="Поиск бренда..."
+          emptyText="Бренд не найден"
+          className={clsx(touched.brandId && !brandId && "border-red-500")}
+        />
         {touched.brandId && !brandId && (
           <p className="text-sm text-red-500">Поле обязательно</p>
         )}
       </div>
 
       <div className="space-y-1">
-        <label className="text-sm font-medium">Категория</label>
-        <Popover open={categoryOpen} onOpenChange={setCategoryOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              className={clsx(
-                "w-full justify-between",
-                touched.categoryId && !categoryId && "border-red-500"
-              )}
-            >
-              {categoryId
-                ? categories.find((c) => c.id.toString() === categoryId)?.name
-                : "Выберите категорию"}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-[300px] p-0">
-            <Command>
-              <CommandInput placeholder="Поиск категории..." />
-              <CommandList>
-                <CommandEmpty>Категория не найдена</CommandEmpty>
-                <CommandGroup>
-                  {categories.map((c) => (
-                    <CommandItem
-                      key={c.id}
-                      onSelect={() => {
-                        setCategoryId(c.id.toString());
-                        setTouched((prev) => ({ ...prev, categoryId: true }));
-                        setCategoryOpen(false);
-                      }}
-                    >
-                      {c.name}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
+        <label htmlFor="autopart-category" className="text-sm font-medium">Категория</label>
+        <SearchSelect
+          id="autopart-category"
+          value={categoryId}
+          options={categories.map((c) => ({ value: c.id.toString(), label: c.name }))}
+          onChange={(value) => {
+            setCategoryId(value);
+            setTouched((prev) => ({ ...prev, categoryId: true }));
+          }}
+          placeholder="Выберите категорию"
+          searchPlaceholder="Поиск категории..."
+          emptyText="Категория не найдена"
+          className={clsx(touched.categoryId && !categoryId && "border-red-500")}
+        />
         {touched.categoryId && !categoryId && (
           <p className="text-sm text-red-500">Поле обязательно</p>
         )}
       </div>
       <div className="space-y-1">
-        <label className="text-sm font-medium">Авто</label>
+        <label htmlFor="autopart-autos" className="text-sm font-medium">Авто</label>
         {loading ? (
           <Skeleton className="h-9 w-full rounded-md" />
         ) : (
           <>
-            <Popover open={autoOpen} onOpenChange={setAutoOpen}>
-              <PopoverTrigger asChild>
-                <Button variant="outline" className="w-full justify-between font-normal">
-                  <span className={selectedAutos.length ? "" : "text-muted-foreground"}>
-                    {selectedAutos.length
-                      ? `Выбрано: ${selectedAutos.length}`
-                      : "Выберите авто"}
-                  </span>
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
-                <Command>
-                  <CommandInput placeholder="Поиск авто..." />
-                  <CommandList>
-                    <CommandEmpty>Авто не найдено</CommandEmpty>
-                    <CommandGroup>
-                      {autos.map((a) => {
-                        const isSelected = selectedAutos.some((sa) => sa.id === a.id);
-                        return (
-                          <CommandItem
-                            key={a.id}
-                            onSelect={() => {
-                              setSelectedAutos((prev) =>
-                                isSelected
-                                  ? prev.filter((x) => x.id !== a.id)
-                                  : [...prev, a]
-                              );
-                              setTouched((prev) => ({ ...prev, selectedAutos: true }));
-                            }}
-                          >
-                            <Check
-                              className={`mr-2 h-4 w-4 ${isSelected ? "opacity-100" : "opacity-0"}`}
-                            />
-                            {a.name}
-                          </CommandItem>
-                        );
-                      })}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
+            <SearchSelect
+              id="autopart-autos"
+              value={selectedAutos.map((a) => a.id.toString())}
+              options={autos.map((a) => ({ value: a.id.toString(), label: a.name, data: a }))}
+              onChange={(_, option) => {
+                const auto = option?.data;
+                if (!auto) return;
+                setSelectedAutos((prev) =>
+                  prev.some((x) => x.id === auto.id)
+                    ? prev.filter((x) => x.id !== auto.id)
+                    : [...prev, auto]
+                );
+                setTouched((prev) => ({ ...prev, selectedAutos: true }));
+              }}
+              placeholder="Выберите авто"
+              searchPlaceholder="Поиск авто..."
+              emptyText="Авто не найдено"
+            />
             {selectedAutos.length > 0 && (
               <div className="flex flex-wrap gap-1 mt-1">
                 {selectedAutos.map((auto) => (
@@ -618,54 +499,29 @@ export const AutopartModal = forwardRef<AutopartModalRef, AutopartModalProps>(
         )}
       </div>
       <div className="space-y-1">
-        <label className="text-sm font-medium">Объем двигателя</label>
+        <label htmlFor="autopart-engine-volumes" className="text-sm font-medium">Объем двигателя</label>
         {loading ? (
           <Skeleton className="h-9 w-full rounded-md" />
         ) : (
           <>
-            <Popover open={engineVolumeOpen} onOpenChange={setEngineVolumeOpen}>
-              <PopoverTrigger asChild>
-                <Button variant="outline" className="w-full justify-between font-normal">
-                  <span className={selectedEngineVolumes.length ? "" : "text-muted-foreground"}>
-                    {selectedEngineVolumes.length
-                      ? `Выбрано: ${selectedEngineVolumes.length}`
-                      : "Выберите объем"}
-                  </span>
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
-                <Command>
-                  <CommandInput placeholder="Поиск объема двигателя..." />
-                  <CommandList>
-                    <CommandEmpty>Объем двигателя не найден</CommandEmpty>
-                    <CommandGroup>
-                      {engineVolumes.map((ev) => {
-                        const isSelected = selectedEngineVolumes.some((sev) => sev.id === ev.id);
-                        return (
-                          <CommandItem
-                            key={ev.id}
-                            onSelect={() => {
-                              setSelectedEngineVolumes((prev) =>
-                                isSelected
-                                  ? prev.filter((x) => x.id !== ev.id)
-                                  : [...prev, ev]
-                              );
-                              setTouched((prev) => ({ ...prev, selectedEngineVolumes: true }));
-                            }}
-                          >
-                            <Check
-                              className={`mr-2 h-4 w-4 ${isSelected ? "opacity-100" : "opacity-0"}`}
-                            />
-                            {ev.name}
-                          </CommandItem>
-                        );
-                      })}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
+            <SearchSelect
+              id="autopart-engine-volumes"
+              value={selectedEngineVolumes.map((ev) => ev.id.toString())}
+              options={engineVolumes.map((ev) => ({ value: ev.id.toString(), label: ev.name, data: ev }))}
+              onChange={(_, option) => {
+                const volume = option?.data;
+                if (!volume) return;
+                setSelectedEngineVolumes((prev) =>
+                  prev.some((x) => x.id === volume.id)
+                    ? prev.filter((x) => x.id !== volume.id)
+                    : [...prev, volume]
+                );
+                setTouched((prev) => ({ ...prev, selectedEngineVolumes: true }));
+              }}
+              placeholder="Выберите объем"
+              searchPlaceholder="Поиск объема двигателя..."
+              emptyText="Объем двигателя не найден"
+            />
             {selectedEngineVolumes.length > 0 && (
               <div className="flex flex-wrap gap-1 mt-1">
                 {selectedEngineVolumes.map((ev) => (
@@ -686,94 +542,33 @@ export const AutopartModal = forwardRef<AutopartModalRef, AutopartModalProps>(
         )}
       </div>
       <div className="space-y-1">
-        <label className="text-sm font-medium">Текст для поиска</label>
-        <Popover open={textForSearchOpen} onOpenChange={setTextForSearchOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              className="w-full justify-between min-h-20 whitespace-normal"
-            >
-              <span className="flex-1 text-left">
-                {textForSearchId
-                  ? textsForSearch.find((t) => t.id.toString() === textForSearchId)?.text
-                  : "Выберите текст"}
-              </span>
-              {textForSearchId && (
-                <span
-                  role="button"
-                  aria-label="Отцепить текст для поиска"
-                  title="Отцепить текст для поиска"
-                  className="shrink-0 rounded-sm p-1 hover:bg-muted"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    clearTextForSearch();
-                  }}
-                >
-                  <X className="w-4 h-4" />
-                </span>
-              )}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-[400px] max-h-[300px] overflow-auto p-0">
-            <Command>
-              <CommandInput placeholder="Поиск текста..." />
-              <CommandList>
-                <CommandEmpty>Ничего не найдено</CommandEmpty>
-                <CommandGroup>
-                  <CommandItem onSelect={clearTextForSearch}>
-                    Не выбрано
-                  </CommandItem>
-                  {textsForSearch.map((t) => (
-                    <CommandItem
-                      key={t.id}
-                      onSelect={() => {
-                        setTextForSearchId(t.id.toString());
-                        setTouched((prev) => ({ ...prev, textForSearchId: true }));
-                        setTextForSearchOpen(false);
-                      }}
-                    >
-                      {t.text}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
+        <label htmlFor="autopart-text-for-search" className="text-sm font-medium">Текст для поиска</label>
+        <SearchSelect
+          id="autopart-text-for-search"
+          value={textForSearchId}
+          options={textsForSearch.map((t) => ({ value: t.id.toString(), label: t.text }))}
+          onChange={(value) => {
+            setTextForSearchId(value);
+            setTouched((prev) => ({ ...prev, textForSearchId: true }));
+          }}
+          clearLabel="Не выбрано"
+          placeholder="Выберите текст"
+          searchPlaceholder="Поиск текста..."
+          className="h-auto min-h-20 whitespace-normal [&>span:first-child]:whitespace-normal"
+        />
       </div>
       <div className="space-y-1">
-        <label className="text-sm font-medium">Вид топлива</label>
-        <Popover open={fuelTypeOpen} onOpenChange={setFuelTypeOpen}>
-          <PopoverTrigger asChild>
-            <Button variant="outline" className="w-full justify-between">
-              {fuelTypeId
-                ? fuelTypes.find((ft) => ft.id.toString() === fuelTypeId)?.name
-                : "Выберите вид топлива"}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-[300px] p-0">
-            <Command>
-              <CommandInput placeholder="Поиск вида топлива..." />
-              <CommandList>
-                <CommandEmpty>Вид топлива не найден</CommandEmpty>
-                <CommandGroup>
-                  <CommandItem onSelect={() => { setFuelTypeId(""); setFuelTypeOpen(false); }}>
-                    Не выбрано
-                  </CommandItem>
-                  {fuelTypes.map((ft) => (
-                    <CommandItem
-                      key={ft.id}
-                      onSelect={() => { setFuelTypeId(ft.id.toString()); setFuelTypeOpen(false); }}
-                    >
-                      {ft.name}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
+        <label htmlFor="autopart-fuel-type" className="text-sm font-medium">Вид топлива</label>
+        <SearchSelect
+          id="autopart-fuel-type"
+          value={fuelTypeId}
+          options={fuelTypes.map((ft) => ({ value: ft.id.toString(), label: ft.name }))}
+          onChange={setFuelTypeId}
+          clearLabel="Не выбрано"
+          placeholder="Выберите вид топлива"
+          searchPlaceholder="Поиск вида топлива..."
+          emptyText="Вид топлива не найден"
+        />
       </div>
 
       {loading ? (
@@ -848,37 +643,17 @@ export const AutopartModal = forwardRef<AutopartModalRef, AutopartModalProps>(
           </p>
         )}
 
-        <Input
-          placeholder="Поиск аналога"
-          value={analogueSearch}
-          onChange={(e) => setAnalogueSearch(e.target.value)}
-          onFocus={() => setIsAnalogueDropdownOpen(true)}
-          onBlur={() => {
-            setTimeout(() => setIsAnalogueDropdownOpen(false), 200);
+        <SearchSelect<AutopartWithStock>
+          value=""
+          loadOptions={searchAnalogues}
+          onChange={(_, option) => {
+            const analogue = option?.data;
+            if (analogue) setAnalogues((prev) => [...prev, analogue]);
           }}
+          placeholder="Поиск аналога"
+          searchPlaceholder="Артикул или описание..."
+          emptyText="Аналоги не найдены"
         />
-
-        {isAnalogueDropdownOpen && (
-          <div className="border rounded mt-2 max-h-40 overflow-auto bg-white shadow">
-            {isSearching ? (
-              <div className="p-2 text-sm text-muted-foreground">Поиск...</div>
-            ) : analogueResults.length > 0 ? (
-              analogueResults.map((result) => (
-                <div
-                  key={result.id}
-                  className="p-2 hover:bg-accent cursor-pointer"
-                  onMouseDown={() => handleAddAnalogue(result)}
-                >
-                  {result.article} - {result.description}
-                </div>
-              ))
-            ) : analogueSearch.trim() ? (
-              <div className="p-2 text-sm text-muted-foreground">
-                Аналоги не найдены
-              </div>
-            ) : null}
-          </div>
-        )}
       </div>
     </div>
   );

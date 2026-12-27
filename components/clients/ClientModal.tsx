@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { toast } from 'sonner';
+import { handleFormKeyDown } from '@/lib/utils/formKeyboard';
 
 interface ClientModalProps {
   open: boolean;
@@ -155,7 +156,7 @@ export default function ClientModal({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" onKeyDown={handleFormKeyDown}>
         <DialogHeader>
           <DialogTitle>
             {isEditMode ? 'Редактировать клиента' : 'Добавить нового клиента'}
@@ -347,7 +348,7 @@ export default function ClientModal({
           <Button variant="outline" onClick={handleClose} disabled={loading}>
             Отмена
           </Button>
-          <Button onClick={handleSubmit} disabled={loading}>
+          <Button data-form-submit onClick={handleSubmit} disabled={loading}>
             {loading 
               ? (isEditMode ? 'Сохранение...' : 'Создание...') 
               : (isEditMode ? 'Сохранить изменения' : 'Создать клиента')

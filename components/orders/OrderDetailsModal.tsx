@@ -44,6 +44,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { handleFormKeyDown } from '@/lib/utils/formKeyboard';
 import { getContrastTextColor } from '@/lib/utils';
 import ReturnModal from './ReturnModal';
 
@@ -550,7 +551,7 @@ export default function OrderDetailsModal({
 
           {/* Выдача */}
           {!order.orderStatus?.isLast && !order.cancelledAt && (
-            <div className="space-y-3">
+            <div className="space-y-3" onKeyDown={handleFormKeyDown}>
               <h3 className="font-semibold flex items-center gap-2">
                 <CalendarClock className="h-4 w-4" />
                 Выдача
@@ -577,6 +578,7 @@ export default function OrderDetailsModal({
               <div className="flex justify-end">
                 <Button
                   size="sm"
+                  data-form-submit
                   onClick={handleSaveSchedule}
                   disabled={savingSchedule}
                 >
@@ -590,7 +592,7 @@ export default function OrderDetailsModal({
 
           {/* Изменение статуса */}
           {!order.orderStatus?.isLast && (
-            <div className="space-y-3">
+            <div className="space-y-3" onKeyDown={handleFormKeyDown}>
               <h3 className="font-semibold">Изменить статус</h3>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -631,6 +633,7 @@ export default function OrderDetailsModal({
                 </div>
               </div>
               <Button
+                data-form-submit
                 onClick={handleStatusUpdate}
                 disabled={updatingStatus || newStatusId === order.orderStatus_id.toString()}
                 className="w-full"

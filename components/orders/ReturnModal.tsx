@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import NumberInput from '@/components/general/NumberInput';
 import { toast } from 'sonner';
+import { handleFormKeyDown } from '@/lib/utils/formKeyboard';
 
 interface ReturnModalProps {
   open: boolean;
@@ -77,7 +78,7 @@ export default function ReturnModal({ open, onClose, order, onSuccess }: ReturnM
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto" onKeyDown={handleFormKeyDown}>
         <DialogHeader>
           <DialogTitle>Создать возврат</DialogTitle>
           <DialogDescription>
@@ -124,8 +125,9 @@ export default function ReturnModal({ open, onClose, order, onSuccess }: ReturnM
           </div>
 
           <Button
+            data-form-submit
             onClick={handleSubmit}
-            disabled={submitting || selectedItems.length === 0}
+            disabled={submitting}
             className="w-full"
           >
             {submitting ? 'Создание...' : 'Создать возврат'}

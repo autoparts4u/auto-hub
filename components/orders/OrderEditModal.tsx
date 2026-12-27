@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Client,
   OrderStatus,
@@ -19,6 +19,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import NumberInput from '@/components/general/NumberInput';
+import SearchSelect from '@/components/general/SearchSelect';
+import { clientToOption } from './clientToOption';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -28,8 +30,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Trash2, Search } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { handleFormKeyDown } from '@/lib/utils/formKeyboard';
 
 interface OrderEditModalProps {
   open: boolean;
@@ -92,11 +95,12 @@ export default function OrderEditModal({
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [items, setItems] = useState<CreateOrderItemDTO[]>([]);
 
-  const [searchTerm, setSearchTerm] = useState('');
   const [selectedAutopartId, setSelectedAutopartId] = useState('');
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [price, setPrice] = useState(0);
+
+  const autopartTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (open && orderId) {
@@ -232,15 +236,34 @@ export default function OrderEditModal({
     return warehouseStock?.quantity || 0;
   };
 
-  const filteredAutoparts = useMemo(() => {
-    return searchTerm.trim()
-      ? autoparts.filter(
-          (ap) =>
-            ap.article.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            ap.description.toLowerCase().includes(searchTerm.toLowerCase())
-        )
-      : autoparts.slice(0, 100);
-  }, [autoparts, searchTerm]);
+  const searchAutoparts = async (q: string) => {
+    const term = q.toLowerCase();
+    return autoparts
+      .filter(
+        (ap) =>
+          ap.article.toLowerCase().includes(term) ||
+          ap.description.toLowerCase().includes(term)
+      )
+      .slice(0, 100)
+      .map((autopart) => ({
+        value: autopart.id,
+        label: autopart.article,
+        data: autopart,
+        content: (
+          <div className="text-sm">
+            <div className="font-medium">{autopart.article}</div>
+            <div className="text-muted-foreground text-xs truncate">
+              {autopart.description}
+              {autopart.brand && (
+                <span className="ml-2 text-primary">
+                  • {autopart.brand.name}
+                </span>
+              )}
+            </div>
+          </div>
+        ),
+      }));
+  };
 
   const handleAddItem = () => {
     if (!selectedAutopartId) {
@@ -273,7 +296,8 @@ export default function OrderEditModal({
     setSelectedAutopartId('');
     setQuantity(1);
     setPrice(0);
-    setSearchTerm('');
+    // Возврат фокуса на выбор запчасти — для быстрого ввода следующей позиции
+    requestAnimationFrame(() => autopartTriggerRef.current?.focus());
   };
 
   const handleRemoveItem = (index: number) => {
@@ -346,7 +370,6 @@ export default function OrderEditModal({
     setTrackingNumber('');
     setDiscount(0);
     setItems([]);
-    setSearchTerm('');
     setSelectedAutopartId('');
     setSelectedWarehouseId('');
     setQuantity(1);
@@ -356,13 +379,16 @@ export default function OrderEditModal({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-4xl flex flex-col h-[90vh]">
+      <DialogContent
+        className="max-w-4xl flex flex-col h-[90vh]"
+        onKeyDown={handleFormKeyDown}
+      >
         <DialogHeader className="flex-shrink-0">
           <DialogTitle>
             Редактировать заказ #{orderId.substring(0, 8)}
           </DialogTitle>
           <DialogDescription>
-            Измените информацию о заказе и позиции
+            Измените информацию о заказе и позиции · Ctrl/⌘+Enter — сохранить
           </DialogDescription>
         </DialogHeader>
 
@@ -377,31 +403,22 @@ export default function OrderEditModal({
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="edit-client">Клиент *</Label>
-                <Select
+                <SearchSelect
+                  id="edit-client"
+                  autoFocus
                   value={clientId}
-                  onValueChange={(value) => {
+                  options={clients.map(clientToOption)}
+                  selectedLabel={
+                    clients.find((c) => c.id === clientId)?.name ?? order?.client?.name
+                  }
+                  placeholder="Выберите клиента"
+                  searchPlaceholder="Поиск клиента..."
+                  emptyText="Клиент не найден"
+                  onChange={(value) => {
                     setClientId(value);
                     fetchDeliveryMethods(value);
                   }}
-                >
-                  <SelectTrigger id="edit-client">
-                    <SelectValue placeholder="Выберите клиента" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {clients.map((client) => (
-                      <SelectItem key={client.id} value={client.id}>
-                        <div className="flex flex-col">
-                          <span>{client.name}</span>
-                          {client.priceAccess && (
-                            <span className="text-xs text-muted-foreground">
-                              Тип цены: {client.priceAccess.name}
-                            </span>
-                          )}
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                />
               </div>
 
               <div className="space-y-2">
@@ -498,15 +515,21 @@ export default function OrderEditModal({
               {/* Запчасть */}
               <div className="space-y-2">
                 <Label htmlFor="edit-autopart-select">Запчасть *</Label>
-                <Select
+                <SearchSelect<Autopart>
+                  id="edit-autopart-select"
+                  triggerRef={autopartTriggerRef}
                   value={selectedAutopartId}
-                  onValueChange={(value) => {
+                  selectedLabel={getSelectedAutopartName()}
+                  loadOptions={searchAutoparts}
+                  reloadKey={autoparts.length}
+                  minChars={0}
+                  placeholder="🔍 Начните вводить артикул..."
+                  searchPlaceholder="Поиск по артикулу или описанию..."
+                  className={!selectedAutopartId ? 'border-orange-300' : ''}
+                  onChange={(value, option) => {
                     setSelectedAutopartId(value);
-                    setSearchTerm('');
 
-                    const selectedAutopart = autoparts.find(
-                      (a) => a.id === value
-                    );
+                    const selectedAutopart = option?.data;
                     const selectedClient = clients.find(
                       (c) => c.id === clientId
                     );
@@ -525,68 +548,7 @@ export default function OrderEditModal({
                       setPrice(0);
                     }
                   }}
-                >
-                  <SelectTrigger
-                    id="edit-autopart-select"
-                    className={!selectedAutopartId ? 'border-orange-300' : ''}
-                  >
-                    {selectedAutopartId ? (
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">
-                          {getSelectedAutopartName()}
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="text-muted-foreground">
-                        🔍 Начните вводить артикул...
-                      </span>
-                    )}
-                  </SelectTrigger>
-                  <SelectContent className="max-h-[300px] w-full">
-                    <div className="sticky top-0 bg-background p-2 border-b z-50">
-                      <div className="relative">
-                        <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          placeholder="Поиск по артикулу или описанию..."
-                          value={searchTerm}
-                          onChange={(e) => setSearchTerm(e.target.value)}
-                          className="pl-8 h-9"
-                          onClick={(e) => e.stopPropagation()}
-                          onKeyDown={(e) => e.stopPropagation()}
-                          onMouseDown={(e) => e.stopPropagation()}
-                          autoFocus
-                        />
-                      </div>
-                    </div>
-                    {filteredAutoparts.length === 0 ? (
-                      <div className="p-4 text-sm text-muted-foreground text-center">
-                        {searchTerm
-                          ? 'Ничего не найдено'
-                          : 'Нет доступных запчастей'}
-                      </div>
-                    ) : (
-                      <div className="max-h-[250px] overflow-y-auto">
-                        {filteredAutoparts.map((autopart) => (
-                          <SelectItem key={autopart.id} value={autopart.id}>
-                            <div className="text-sm py-1">
-                              <div className="font-medium">
-                                {autopart.article}
-                              </div>
-                              <div className="text-muted-foreground text-xs truncate max-w-[350px]">
-                                {autopart.description}
-                                {autopart.brand && (
-                                  <span className="ml-2 text-primary">
-                                    • {autopart.brand.name}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </div>
-                    )}
-                  </SelectContent>
-                </Select>
+                />
               </div>
 
               {/* Склад */}
@@ -646,6 +608,12 @@ export default function OrderEditModal({
                     value={quantity}
                     integer
                     onValueChange={setQuantity}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+                        e.preventDefault();
+                        if (!e.repeat) handleAddItem();
+                      }
+                    }}
                     onBlur={() => {
                       if (quantity <= 0) setQuantity(1);
                     }}
@@ -660,6 +628,12 @@ export default function OrderEditModal({
                     id="edit-price"
                     value={price}
                     onValueChange={setPrice}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+                        e.preventDefault();
+                        if (!e.repeat) handleAddItem();
+                      }
+                    }}
                     min="0"
                     step="0.01"
                     placeholder="0.00"
@@ -718,6 +692,7 @@ export default function OrderEditModal({
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label="Удалить позицию"
                           onClick={() => handleRemoveItem(index)}
                           className="shrink-0"
                         >
@@ -792,8 +767,9 @@ export default function OrderEditModal({
             Отмена
           </Button>
           <Button
+            data-form-submit
             onClick={handleSubmit}
-            disabled={saving || orderLoading || items.length === 0}
+            disabled={saving || orderLoading}
           >
             {saving ? 'Сохранение...' : 'Сохранить изменения'}
           </Button>

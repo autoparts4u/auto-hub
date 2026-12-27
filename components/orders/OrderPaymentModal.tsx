@@ -22,6 +22,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { handleFormKeyDown } from '@/lib/utils/formKeyboard';
 import {
   addPartialPayment,
   markOrderAsFullyPaid,
@@ -183,7 +184,7 @@ export default function OrderPaymentModal({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto" onKeyDown={handleFormKeyDown}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Wallet className="h-5 w-5" />
@@ -309,6 +310,7 @@ export default function OrderPaymentModal({
                     <Label htmlFor="payment-amount">Сумма платежа</Label>
                     <Input
                       id="payment-amount"
+                      autoFocus
                       type="number"
                       step="0.01"
                       min="0"
@@ -327,6 +329,7 @@ export default function OrderPaymentModal({
 
                   <div className="flex gap-2">
                     <Button
+                      data-form-submit
                       onClick={handleAddPayment}
                       disabled={addingPayment || !paymentAmount || paymentAmount === '0'}
                       className="flex-1"

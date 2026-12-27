@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import NumberInput from '@/components/general/NumberInput';
+import SearchSelect from '@/components/general/SearchSelect';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -22,6 +23,7 @@ import {
 } from '@/components/ui/select';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { handleFormKeyDown } from '@/lib/utils/formKeyboard';
 
 interface Client {
   id: string;
@@ -61,6 +63,8 @@ export default function FreeReturnModal({ open, onClose, onSuccess }: Props) {
   const [reason, setReason] = useState('');
   const [items, setItems] = useState<FreeReturnItem[]>([emptyItem()]);
   const [submitting, setSubmitting] = useState(false);
+  // Строка, добавленная только что: её артикул получает фокус
+  const [focusRow, setFocusRow] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -77,10 +81,17 @@ export default function FreeReturnModal({ open, onClose, onSuccess }: Props) {
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [field]: value } : it)));
   };
 
-  const addItem = () => setItems((prev) => [...prev, emptyItem()]);
+  const addItem = () => {
+    setFocusRow(items.length);
+    setItems((prev) => [...prev, emptyItem()]);
+  };
   const removeItem = (idx: number) => setItems((prev) => prev.filter((_, i) => i !== idx));
 
-  const isValid = items.every(
+  // Незаполненные строки (например, лишний Enter в конце) не отправляем
+  const filledItems = items.filter(
+    (it) => it.article.trim() || it.description.trim() || it.warehouse_id !== ''
+  );
+  const isValid = filledItems.length > 0 && filledItems.every(
     (it) => it.article.trim() && it.description.trim() && it.quantity > 0 && it.warehouse_id !== ''
   );
 
@@ -95,9 +106,9 @@ export default function FreeReturnModal({ open, onClose, onSuccess }: Props) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          client_id: clientId && clientId !== 'none' ? clientId : undefined,
+          client_id: clientId || undefined,
           reason: reason || undefined,
-          items: items.map((it) => ({
+          items: filledItems.map((it) => ({
             article: it.article.trim(),
             description: it.description.trim(),
             quantity: it.quantity,
@@ -125,12 +136,16 @@ export default function FreeReturnModal({ open, onClose, onSuccess }: Props) {
     setClientId('');
     setReason('');
     setItems([emptyItem()]);
+    setFocusRow(null);
     onClose();
   };
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+      <DialogContent
+        className="max-w-2xl max-h-[85vh] overflow-y-auto"
+        onKeyDown={handleFormKeyDown}
+      >
         <DialogHeader>
           <DialogTitle>Произвольный возврат</DialogTitle>
           <DialogDescription>
@@ -143,19 +158,24 @@ export default function FreeReturnModal({ open, onClose, onSuccess }: Props) {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label>Клиент <span className="text-muted-foreground font-normal">(необязательно)</span></Label>
-              <Select value={clientId} onValueChange={setClientId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Выберите клиента..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">— Без клиента —</SelectItem>
-                  {clients.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
+              <SearchSelect
+                value={clientId}
+                onChange={setClientId}
+                options={clients.map((c) => ({
+                  value: c.id,
+                  label: c.name,
+                  search: `${c.name} ${c.fullName}`,
+                  content: (
+                    <>
                       {c.name} <span className="text-muted-foreground text-xs">({c.fullName})</span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                    </>
+                  ),
+                }))}
+                clearLabel="— Без клиента —"
+                placeholder="Выберите клиента..."
+                searchPlaceholder="Поиск клиента..."
+                emptyText="Клиент не найден"
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -185,6 +205,7 @@ export default function FreeReturnModal({ open, onClose, onSuccess }: Props) {
                   <div className="space-y-1">
                     <Label className="text-xs">Артикул</Label>
                     <Input
+                      autoFocus={idx === focusRow}
                       value={item.article}
                       onChange={(e) => updateItem(idx, 'article', e.target.value)}
                       placeholder="ABC-123"
@@ -228,6 +249,13 @@ export default function FreeReturnModal({ open, onClose, onSuccess }: Props) {
                       integer
                       emptyValue={1}
                       onValueChange={(value) => updateItem(idx, 'quantity', value)}
+                      onKeyDown={(e) => {
+                        // Enter в количестве последней строки — сразу следующая позиция
+                        if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && idx === items.length - 1) {
+                          e.preventDefault();
+                          if (!e.repeat) addItem();
+                        }
+                      }}
                       className="text-center"
                     />
                   </div>
@@ -236,6 +264,7 @@ export default function FreeReturnModal({ open, onClose, onSuccess }: Props) {
                       type="button"
                       variant="ghost"
                       size="icon"
+                      aria-label="Удалить позицию"
                       className="text-destructive hover:text-destructive"
                       onClick={() => removeItem(idx)}
                     >
@@ -247,7 +276,7 @@ export default function FreeReturnModal({ open, onClose, onSuccess }: Props) {
             ))}
           </div>
 
-          <Button onClick={handleSubmit} disabled={submitting || !isValid} className="w-full">
+          <Button data-form-submit onClick={handleSubmit} disabled={submitting} className="w-full">
             {submitting ? 'Создание...' : 'Создать возврат'}
           </Button>
         </div>

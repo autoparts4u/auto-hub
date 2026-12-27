@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
+import { handleFormKeyDown } from '@/lib/utils/formKeyboard';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -92,7 +93,7 @@ export function ReservationModal({ part, warehouseAccessId, reservedCount = 0, o
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" onKeyDown={handleFormKeyDown}>
         <DialogTitle>Зарезервировать деталь</DialogTitle>
 
         <div className="space-y-4">
@@ -169,7 +170,7 @@ export function ReservationModal({ part, warehouseAccessId, reservedCount = 0, o
                 <Button variant="outline" onClick={onClose} className="flex-1" disabled={saving}>
                   Отмена
                 </Button>
-                <Button onClick={handleSubmit} className="flex-1" disabled={saving}>
+                <Button data-form-submit onClick={handleSubmit} className="flex-1" disabled={saving}>
                   {saving ? 'Резервирую...' : 'Зарезервировать'}
                 </Button>
               </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Dialog,
   DialogContent,
@@ -11,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import NumberInput from '@/components/general/NumberInput';
+import SearchSelect from '@/components/general/SearchSelect';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -21,8 +23,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
-import { Plus, Trash2, Search, Package } from 'lucide-react';
+import { Plus, Trash2, Package } from 'lucide-react';
 import { toast } from 'sonner';
+import { handleFormKeyDown } from '@/lib/utils/formKeyboard';
 import { Supplier, PurchaseOrder, PurchaseStatus } from '@/app/types/purchases';
 
 interface Warehouse {
@@ -72,15 +75,15 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
   const [newSupplierPhone, setNewSupplierPhone] = useState('');
   const [savingSupplier, setSavingSupplier] = useState(false);
 
-  // Autopart search per row
-  const [searchQueries, setSearchQueries] = useState<string[]>([]);
-  const [searchResults, setSearchResults] = useState<AutopartOption[][]>([]);
-  const [searchingIndex, setSearchingIndex] = useState<number | null>(null);
+  // Строка, добавленная только что: её поле запчасти получает фокус
+  const [focusRow, setFocusRow] = useState<number | null>(null);
+  const supplierTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (open) {
       fetchSuppliers();
       fetchWarehouses();
+      setFocusRow(null);
       if (editPurchase) {
         setSupplierId(editPurchase.supplier_id.toString());
         setStatusId(editPurchase.purchaseStatus_id.toString());
@@ -97,8 +100,6 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
           purchase_price: item.purchase_price,
         }));
         setItems(mapped);
-        setSearchQueries(mapped.map((i) => i.autopartLabel));
-        setSearchResults(mapped.map(() => []));
       } else {
         const today = new Date().toISOString().split('T')[0];
         setSupplierId('');
@@ -115,8 +116,6 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
           })
           .catch(() => setStatusId(statuses[0]?.id.toString() || ''));
         setItems([]);
-        setSearchQueries([]);
-        setSearchResults([]);
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,34 +131,20 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
     if (res.ok) setWarehouses(await res.json());
   };
 
-  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const searchAutoparts = (query: string, index: number) => {
-    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-    if (query.length < 2) {
-      setSearchResults((prev) => {
-        const next = [...prev];
-        next[index] = [];
-        return next;
-      });
-      return;
-    }
-    setSearchingIndex(index);
-    searchDebounceRef.current = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/autoparts/search?q=${encodeURIComponent(query)}`);
-        if (res.ok) {
-          const data = await res.json();
-          setSearchResults((prev) => {
-            const next = [...prev];
-            next[index] = data;
-            return next;
-          });
-        }
-      } finally {
-        setSearchingIndex(null);
-      }
-    }, 300);
+  const searchAutoparts = async (query: string) => {
+    const res = await fetch(`/api/autoparts/search?q=${encodeURIComponent(query)}`);
+    if (!res.ok) return [];
+    const data: AutopartOption[] = await res.json();
+    return data.map((ap) => ({
+      value: ap.id,
+      label: `${ap.article} — ${ap.description}`,
+      content: (
+        <>
+          <div className="font-medium">{ap.article}</div>
+          <div className="text-xs text-muted-foreground">{ap.description} {ap.brand?.name ? `· ${ap.brand.name}` : ''}</div>
+        </>
+      ),
+    }));
   };
 
   const addItem = () => {
@@ -168,36 +153,11 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
       ...prev,
       { autopart_id: '', autopartLabel: '', warehouse_id: defaultWarehouse, quantity: 1, purchase_price: 0 },
     ]);
-    setSearchQueries((prev) => [...prev, '']);
-    setSearchResults((prev) => [...prev, []]);
+    setFocusRow(items.length);
   };
 
   const removeItem = (index: number) => {
     setItems((prev) => prev.filter((_, i) => i !== index));
-    setSearchQueries((prev) => prev.filter((_, i) => i !== index));
-    setSearchResults((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const selectAutopart = (index: number, ap: AutopartOption) => {
-    setItems((prev) => {
-      const next = [...prev];
-      next[index] = {
-        ...next[index],
-        autopart_id: ap.id,
-        autopartLabel: `${ap.article} — ${ap.description}`,
-      };
-      return next;
-    });
-    setSearchQueries((prev) => {
-      const next = [...prev];
-      next[index] = `${ap.article} — ${ap.description}`;
-      return next;
-    });
-    setSearchResults((prev) => {
-      const next = [...prev];
-      next[index] = [];
-      return next;
-    });
   };
 
   const updateItem = <K extends keyof PurchaseItem>(index: number, field: K, value: PurchaseItem[K]) => {
@@ -206,6 +166,12 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
       next[index] = { ...next[index], [field]: value };
       return next;
     });
+  };
+
+  // Форма нового поставщика исчезает — возвращаем фокус на выбор поставщика
+  const closeNewSupplier = () => {
+    flushSync(() => setShowNewSupplier(false));
+    supplierTriggerRef.current?.focus();
   };
 
   const handleSaveNewSupplier = async () => {
@@ -221,7 +187,7 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
         const created = await res.json();
         setSuppliers((prev) => [...prev, created]);
         setSupplierId(created.id.toString());
-        setShowNewSupplier(false);
+        closeNewSupplier();
         setNewSupplierName('');
         setNewSupplierPhone('');
         toast.success('Поставщик добавлен');
@@ -247,15 +213,17 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
       toast.error('Выберите статус');
       return;
     }
-    if (items.length === 0) {
+    // Незаполненные строки (например, лишний Enter в конце) не отправляем
+    const filledItems = items.filter((i) => i.autopart_id || i.autopartLabel || i.purchase_price > 0);
+    if (filledItems.length === 0) {
       toast.error('Добавьте хотя бы одну позицию');
       return;
     }
-    if (items.some((i) => !i.autopart_id)) {
+    if (filledItems.some((i) => !i.autopart_id)) {
       toast.error('Выберите запчасть для каждой позиции');
       return;
     }
-    if (items.some((i) => !i.warehouse_id)) {
+    if (filledItems.some((i) => !i.warehouse_id)) {
       toast.error('Выберите склад для каждой позиции');
       return;
     }
@@ -268,7 +236,7 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
         notes: notes || undefined,
         orderedAt,
         expectedAt: expectedAt || null,
-        items: items.map((i) => ({
+        items: filledItems.map((i) => ({
           autopart_id: i.autopart_id,
           warehouse_id: i.warehouse_id,
           quantity: i.quantity,
@@ -300,11 +268,15 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="w-[90vw] max-w-none flex flex-col h-[90vh] p-0">
+      <DialogContent
+        className="w-[90vw] max-w-none flex flex-col h-[90vh] p-0"
+        onKeyDown={handleFormKeyDown}
+      >
         <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
           <DialogTitle>{isEdit ? 'Редактировать поступление' : 'Новое поступление'}</DialogTitle>
           <DialogDescription>
             {isEdit ? 'Измените данные поступления' : 'Создайте новое поступление запчастей от поставщика'}
+            {' · Ctrl/⌘+Enter — сохранить'}
           </DialogDescription>
         </DialogHeader>
 
@@ -314,8 +286,9 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
             <div className="space-y-2">
               <Label>Поставщик *</Label>
               {showNewSupplier ? (
-                <div className="space-y-2 border rounded-lg p-3 bg-muted/20">
+                <div className="space-y-2 border rounded-lg p-3 bg-muted/20" onKeyDown={handleFormKeyDown}>
                   <Input
+                    autoFocus
                     placeholder="Название поставщика *"
                     value={newSupplierName}
                     onChange={(e) => setNewSupplierName(e.target.value)}
@@ -326,10 +299,10 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
                     onChange={(e) => setNewSupplierPhone(e.target.value)}
                   />
                   <div className="flex gap-2">
-                    <Button size="sm" onClick={handleSaveNewSupplier} disabled={savingSupplier || !newSupplierName.trim()}>
+                    <Button size="sm" data-form-submit onClick={handleSaveNewSupplier} disabled={savingSupplier || !newSupplierName.trim()}>
                       {savingSupplier ? 'Сохранение...' : 'Добавить'}
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setShowNewSupplier(false)}>
+                    <Button size="sm" variant="ghost" onClick={closeNewSupplier}>
                       Отмена
                     </Button>
                   </div>
@@ -337,18 +310,15 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
               ) : (
                 <div className="flex gap-2">
                   <div className="flex-1 min-w-0">
-                    <Select value={supplierId} onValueChange={setSupplierId}>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Выберите поставщика" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {suppliers.map((s) => (
-                          <SelectItem key={s.id} value={s.id.toString()}>
-                            {s.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <SearchSelect
+                      triggerRef={supplierTriggerRef}
+                      value={supplierId}
+                      onChange={setSupplierId}
+                      options={suppliers.map((s) => ({ value: s.id.toString(), label: s.name }))}
+                      placeholder="Выберите поставщика"
+                      searchPlaceholder="Поиск поставщика..."
+                      emptyText="Поставщик не найден"
+                    />
                   </div>
                   <Button variant="outline" size="icon" className="flex-shrink-0" onClick={() => setShowNewSupplier(true)} title="Новый поставщик">
                     <Plus className="h-4 w-4" />
@@ -434,49 +404,19 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
                 {/* Поиск запчасти */}
                 <div className="space-y-1">
                   <Label className="text-xs">Запчасть</Label>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                    <Input
-                      className="pl-8 text-sm"
-                      placeholder="Артикул или описание..."
-                      value={searchQueries[index] || ''}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setSearchQueries((prev) => {
-                          const next = [...prev];
-                          next[index] = val;
-                          return next;
-                        });
-                        if (!val) {
-                          updateItem(index, 'autopart_id', '');
-                          updateItem(index, 'autopartLabel', '');
-                        }
-                        searchAutoparts(val, index);
-                      }}
-                    />
-                    {searchResults[index]?.length > 0 && (
-                      <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-popover border rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                        {searchResults[index].map((ap) => (
-                          <button
-                            key={ap.id}
-                            className="w-full text-left px-3 py-2 text-sm hover:bg-muted transition-colors"
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              selectAutopart(index, ap);
-                            }}
-                          >
-                            <div className="font-medium">{ap.article}</div>
-                            <div className="text-xs text-muted-foreground">{ap.description} {ap.brand?.name ? `· ${ap.brand.name}` : ''}</div>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {searchingIndex === index && (
-                      <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-popover border rounded-lg shadow-lg px-3 py-2 text-sm text-muted-foreground">
-                        Поиск...
-                      </div>
-                    )}
-                  </div>
+                  <SearchSelect
+                    autoFocus={index === focusRow}
+                    value={item.autopart_id}
+                    selectedLabel={item.autopartLabel}
+                    loadOptions={searchAutoparts}
+                    minChars={2}
+                    placeholder={item.autopartLabel || 'Артикул или описание...'}
+                    searchPlaceholder="Артикул или описание..."
+                    onChange={(value, option) => {
+                      updateItem(index, 'autopart_id', value);
+                      updateItem(index, 'autopartLabel', option?.label ?? '');
+                    }}
+                  />
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
@@ -519,6 +459,13 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
                       className="h-9 text-sm"
                       value={item.purchase_price}
                       onValueChange={(value) => updateItem(index, 'purchase_price', value)}
+                      onKeyDown={(e) => {
+                        // Enter в цене последней строки — сразу следующая позиция
+                        if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && index === items.length - 1) {
+                          e.preventDefault();
+                          if (!e.repeat) addItem();
+                        }
+                      }}
                     />
                   </div>
                 </div>
@@ -527,7 +474,7 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
                   <div className="text-sm text-muted-foreground">
                     Итого: <span className="font-semibold text-foreground">{formatCurrency(item.quantity * item.purchase_price)}</span>
                   </div>
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => removeItem(index)}>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" aria-label="Удалить позицию" onClick={() => removeItem(index)}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -545,7 +492,7 @@ export default function PurchaseModal({ open, onClose, onSuccess, editPurchase, 
             <Button variant="outline" onClick={onClose}>
               Отмена
             </Button>
-            <Button onClick={handleSubmit} disabled={saving}>
+            <Button data-form-submit onClick={handleSubmit} disabled={saving}>
               {saving ? 'Сохранение...' : isEdit ? 'Сохранить' : 'Создать поступление'}
             </Button>
           </div>

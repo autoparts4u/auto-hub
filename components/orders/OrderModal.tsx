@@ -13,6 +13,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import NumberInput from '@/components/general/NumberInput';
+import SearchSelect from '@/components/general/SearchSelect';
+import { clientToOption } from './clientToOption';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -22,8 +24,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Trash2, Search } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { handleFormKeyDown } from '@/lib/utils/formKeyboard';
 
 interface OrderModalProps {
   open: boolean;
@@ -76,16 +79,12 @@ export default function OrderModal({
   const [discount, setDiscount] = useState(0);
 
   const [deliveryMethods, setDeliveryMethods] = useState<DeliveryMethod[]>([]);
-  const [autoparts, setAutoparts] = useState<Autopart[]>([]); // результаты текущего поиска (топ-25)
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [items, setItems] = useState<CreateOrderItemDTO[]>([]);
 
-  // Кэш всех когда-либо виденных запчастей (по id) — чтобы список позиций
-  // мог отрисовать название даже после смены поискового запроса.
+  // Кэш выбранных запчастей (по id) — чтобы список позиций мог отрисовать название
   const [partsById, setPartsById] = useState<Record<string, Autopart>>({});
-  const [searchingParts, setSearchingParts] = useState(false);
 
-  const [searchTerm, setSearchTerm] = useState('');
   const [selectedAutopartId, setSelectedAutopartId] = useState('');
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('');
   const [quantity, setQuantity] = useState(1);
@@ -125,36 +124,26 @@ export default function OrderModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, statuses]);
 
-  // Дебаунс-поиск запчастей на сервере (вместо предзагрузки всего каталога)
-  useEffect(() => {
-    const q = searchTerm.trim();
-    if (!q) {
-      setAutoparts([]);
-      setSearchingParts(false);
-      return;
-    }
-    setSearchingParts(true);
-    const handle = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/autoparts/search?q=${encodeURIComponent(q)}&full=1`);
-        if (res.ok) {
-          const data: Autopart[] = await res.json();
-          setAutoparts(data);
-          // мерджим в кэш для отрисовки названий в списке позиций
-          setPartsById(prev => {
-            const next = { ...prev };
-            for (const p of data) next[p.id] = p;
-            return next;
-          });
-        }
-      } catch (error) {
-        console.error('Error searching autoparts:', error);
-      } finally {
-        setSearchingParts(false);
-      }
-    }, 200);
-    return () => clearTimeout(handle);
-  }, [searchTerm]);
+  // Поиск запчастей на сервере (вместо предзагрузки всего каталога)
+  const searchAutoparts = async (q: string) => {
+    const res = await fetch(`/api/autoparts/search?q=${encodeURIComponent(q)}&full=1`);
+    if (!res.ok) return [];
+    const data: Autopart[] = await res.json();
+    return data.map((autopart) => ({
+      value: autopart.id,
+      label: autopart.article,
+      data: autopart,
+      content: (
+        <div className="text-sm">
+          <div className="font-medium">{autopart.article}</div>
+          <div className="text-muted-foreground text-xs truncate">
+            {autopart.description}
+            {autopart.brand && <span className="ml-2 text-primary">• {autopart.brand.name}</span>}
+          </div>
+        </div>
+      ),
+    }));
+  };
 
   useEffect(() => {
     if (clientId) {
@@ -224,8 +213,6 @@ export default function OrderModal({
     setSelectedAutopartId('');
     setQuantity(1);
     setPrice(0);
-    setSearchTerm('');
-    setAutoparts([]);
     // Возврат фокуса на выбор запчасти — для быстрого ввода следующей позиции
     requestAnimationFrame(() => autopartTriggerRef.current?.focus());
   };
@@ -291,12 +278,10 @@ export default function OrderModal({
     setDeliveryAddress('');
     setDiscount(0);
     setItems([]);
-    setSearchTerm('');
     setSelectedAutopartId('');
     setSelectedWarehouseId('');
     setQuantity(1);
     setPrice(0);
-    setAutoparts([]);
     onClose();
   };
 
@@ -326,19 +311,11 @@ export default function OrderModal({
     return warehouseStock?.quantity || 0;
   };
 
-  // Список для дропдауна = результаты серверного поиска (top-25)
-  const filteredAutoparts = autoparts;
-
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent
         className="max-w-4xl flex flex-col h-[90vh]"
-        onKeyDown={(e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-            e.preventDefault();
-            handleSubmit();
-          }
-        }}
+        onKeyDown={handleFormKeyDown}
       >
         <DialogHeader className="flex-shrink-0">
           <DialogTitle>Создать новый заказ</DialogTitle>
@@ -353,9 +330,14 @@ export default function OrderModal({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="client">Клиент *</Label>
-              <Select 
-                value={clientId} 
-                onValueChange={(value) => {
+              <SearchSelect
+                id="client"
+                value={clientId}
+                options={clients.map(clientToOption)}
+                placeholder="Выберите клиента"
+                searchPlaceholder="Поиск клиента..."
+                emptyText="Клиент не найден"
+                onChange={(value) => {
                   setClientId(value);
 
                   // Обновляем цену при изменении клиента (если запчасть уже выбрана)
@@ -371,25 +353,7 @@ export default function OrderModal({
                     }
                   }
                 }}
-              >
-                <SelectTrigger id="client">
-                  <SelectValue placeholder="Выберите клиента" />
-                </SelectTrigger>
-                <SelectContent>
-                  {clients.map((client) => (
-                    <SelectItem key={client.id} value={client.id}>
-                      <div className="flex flex-col">
-                        <span>{client.name}</span>
-                        {client.priceAccess && (
-                          <span className="text-xs text-muted-foreground">
-                            Тип цены: {client.priceAccess.name}
-                          </span>
-                        )}
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
             </div>
 
             <div className="space-y-2">
@@ -473,17 +437,26 @@ export default function OrderModal({
             {/* Запчасть - на всю ширину */}
             <div className="space-y-2">
               <Label htmlFor="autopart-select">Запчасть *</Label>
-              <Select
+              <SearchSelect<Autopart>
+                id="autopart-select"
+                triggerRef={autopartTriggerRef}
                 value={selectedAutopartId}
-                onValueChange={(value) => {
-                  setSelectedAutopartId(value);
-                  setSearchTerm('');
+                selectedLabel={getSelectedAutopartName()}
+                loadOptions={searchAutoparts}
+                placeholder="🔍 Начните вводить артикул..."
+                searchPlaceholder="Поиск по артикулу или описанию..."
+                className={!selectedAutopartId ? "border-orange-300" : ""}
+                onChange={(value, option) => {
+                  const selectedAutopart = option?.data;
+                  if (!selectedAutopart) return;
 
-                  const selectedAutopart = autoparts.find(a => a.id === value) || partsById[value];
+                  setSelectedAutopartId(value);
+                  setPartsById(prev => ({ ...prev, [value]: selectedAutopart }));
+
                   const selectedClient = clients.find(c => c.id === clientId);
 
                   // Автоматический подбор цены по типу цены клиента
-                  if (selectedAutopart && selectedClient && selectedClient.priceAccessId && selectedAutopart.prices) {
+                  if (selectedClient && selectedClient.priceAccessId && selectedAutopart.prices) {
                     const matchingPrice = selectedAutopart.prices.find(
                       p => p.pricesType_id === selectedClient.priceAccessId
                     );
@@ -493,74 +466,14 @@ export default function OrderModal({
                   }
 
                   // Автовыбор склада с максимальным остатком > 0
-                  if (selectedAutopart?.warehouses?.length) {
+                  if (selectedAutopart.warehouses?.length) {
                     const best = [...selectedAutopart.warehouses]
                       .filter(w => w.quantity > 0)
                       .sort((a, b) => b.quantity - a.quantity)[0];
                     if (best) setSelectedWarehouseId(best.warehouse_id.toString());
                   }
                 }}
-              >
-                <SelectTrigger
-                  ref={autopartTriggerRef}
-                  id="autopart-select"
-                  className={!selectedAutopartId ? "border-orange-300" : ""}
-                >
-                  {selectedAutopartId ? (
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">{getSelectedAutopartName()}</span>
-                    </div>
-                  ) : (
-                    <span className="text-muted-foreground">🔍 Начните вводить артикул...</span>
-                  )}
-                </SelectTrigger>
-                <SelectContent className="max-h-[300px] w-full">
-                  <div className="sticky top-0 bg-background p-2 border-b z-50">
-                    <div className="relative">
-                      <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        placeholder="Поиск по артикулу или описанию..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="pl-8 h-9"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                        }}
-                        onKeyDown={(e) => {
-                          e.stopPropagation();
-                        }}
-                        onMouseDown={(e) => {
-                          e.stopPropagation();
-                        }}
-                        autoFocus
-                      />
-                    </div>
-                  </div>
-                  {filteredAutoparts.length === 0 ? (
-                    <div className="p-4 text-sm text-muted-foreground text-center">
-                      {searchingParts
-                        ? 'Поиск…'
-                        : searchTerm
-                        ? 'Ничего не найдено'
-                        : 'Начните вводить артикул или описание'}
-                    </div>
-                  ) : (
-                    <div className="max-h-[250px] overflow-y-auto">
-                      {filteredAutoparts.map((autopart) => (
-                        <SelectItem key={autopart.id} value={autopart.id}>
-                          <div className="text-sm py-1">
-                            <div className="font-medium">{autopart.article}</div>
-                            <div className="text-muted-foreground text-xs truncate max-w-[350px]">
-                              {autopart.description}
-                              {autopart.brand && <span className="ml-2 text-primary">• {autopart.brand.name}</span>}
-                            </div>
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </div>
-                  )}
-                </SelectContent>
-              </Select>
+              />
             </div>
 
             {/* Склад - на всю ширину чтобы избежать перекрытия */}
@@ -612,9 +525,9 @@ export default function OrderModal({
                     }
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
+                    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
                       e.preventDefault();
-                      handleAddItem();
+                      if (!e.repeat) handleAddItem();
                     }
                   }}
                   min="1"
@@ -630,9 +543,9 @@ export default function OrderModal({
                   value={price}
                   onValueChange={setPrice}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
+                    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
                       e.preventDefault();
-                      handleAddItem();
+                      if (!e.repeat) handleAddItem();
                     }
                   }}
                   min="0"
@@ -681,6 +594,7 @@ export default function OrderModal({
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Удалить позицию"
                         onClick={() => handleRemoveItem(index)}
                         className="shrink-0"
                       >
@@ -745,7 +659,7 @@ export default function OrderModal({
           <Button variant="outline" onClick={handleClose} disabled={loading}>
             Отмена
           </Button>
-          <Button onClick={handleSubmit} disabled={loading || items.length === 0}>
+          <Button data-form-submit onClick={handleSubmit} disabled={loading}>
             {loading ? 'Создание...' : 'Создать заказ'}
           </Button>
         </DialogFooter>

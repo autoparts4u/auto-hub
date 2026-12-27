@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { toast } from 'sonner';
+import { handleFormKeyDown } from '@/lib/utils/formKeyboard';
 import { useActivity } from '@/components/activity/ActivityProvider';
 import { AutopartWithStock, AutopartFormData } from '@/app/types/autoparts';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -2370,12 +2371,17 @@ function AutopartsTableContent({
           setCreating(false);
         }}
       >
-        <DialogContent className="sm:max-w-2xl max-h-[90vh] p-0 flex flex-col overflow-hidden">
+        <DialogContent
+          className="sm:max-w-2xl max-h-[90vh] p-0 flex flex-col overflow-hidden"
+          onKeyDown={handleFormKeyDown}
+        >
           <div className="sticky top-0 z-10 bg-background border-b px-6 py-4 flex-shrink-0 flex items-center justify-between">
             <DialogTitle>
               {creating ? 'Добавить деталь' : 'Редактировать деталь'}
             </DialogTitle>
             <Button
+              data-form-submit
+              title="Ctrl/⌘+Enter"
               onClick={() => autopartModalRef.current?.handleSubmit()}
               disabled={submitting}
               size="sm"
@@ -2562,7 +2568,7 @@ function AutopartsTableContent({
 
       {addingToCartPart && (
         <Dialog open onOpenChange={() => setAddingToCartPart(null)}>
-          <DialogContent className="max-w-xs">
+          <DialogContent className="max-w-xs" onKeyDown={handleFormKeyDown}>
             <DialogTitle>Добавить в корзину</DialogTitle>
             <div className="space-y-3 pt-1">
               <p className="text-sm">
@@ -2617,6 +2623,7 @@ function AutopartsTableContent({
                   Отмена
                 </Button>
                 <Button
+                  data-form-submit
                   className="flex-1 bg-amber-600 hover:bg-amber-700 text-white"
                   onClick={() => {
                     const qty = Math.max(1, parseInt(addingQty) || 1);
